@@ -4,8 +4,10 @@
  */
 #pragma once
 
-#include <cstdint>
 #include "message.hpp"
+#include <cstdint>
+#include <cstddef>
+#include <span>
 
 namespace mp {
 
@@ -22,9 +24,9 @@ public:
   CtrlMessage(std::uint8_t seq_num, CtrlId id) : Message(seq_num), ctrl_id(id) {}
 
   MessageType type() const override { return MessageType::Control; }
-  size_t serialized_size() const override { return 2; }
+  std::size_t serialized_size() const override { return 1; }
   
-  CodecError serialize() const override = 0;
-  CodecError deserialize() override = 0;
+  CodecError serialize(std::span<std::uint8_t> out) const override;
+  CodecError deserialize(std::span<const std::uint8_t> in) override;
 };
 }

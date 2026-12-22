@@ -6,6 +6,8 @@
 
 #include "message.hpp"
 #include <cstdint>
+#include <cstddef>
+#include <span>
 
 namespace mp {
 
@@ -25,9 +27,9 @@ public:
      : Message(seq), cmd_id(id), arg(argument) {}
 
   MessageType type() const override { return MessageType::Command; }
-  size_t serialized_size() const override { return 4; }
+  std::size_t serialized_size() const override { return 3; }
 
-  CodecError serialize() const override = 0;
-  CodecError deserialize() override = 0;
+  CodecError serialize(std::span<std::uint8_t> out) const override;
+  CodecError deserialize(std::span<const std::uint8_t> in) override;
 };
 }

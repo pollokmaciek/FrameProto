@@ -3,12 +3,13 @@
  */
 #pragma once
 
+#include "message.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <array>
 #include <algorithm>
-#include "message.hpp"
 
 namespace mp {
 
@@ -27,7 +28,7 @@ public:
   }
 
   MessageType type() const override {return MessageType::Data; }
-  size_t serialized_size() const override { return m_len; }
+  std::size_t serialized_size() const override { return m_len; }
 
   CodecError serialize(std::span<std::uint8_t> out) const override;
   CodecError deserialize(std::span<const std::uint8_t> in) override;

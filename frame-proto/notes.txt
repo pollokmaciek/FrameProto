@@ -1,0 +1,10 @@
+explicit - 
+constexpr - 
+const
+e.g. What's the difference?
+	int serialize(std::span<std::uint8_t> out) const override;
+	int deserialize(std::span<const std::uint8_t> in) override;
+
+std::span
+
+std::array

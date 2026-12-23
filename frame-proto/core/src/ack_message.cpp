@@ -4,7 +4,21 @@
  */
 #include "message/ack_message.hpp"
 
+#include <cstdbool>
+
 namespace mp {
+
+
+constexpr bool is_valid_ack_id(std::uint8_t raw) {
+  switch (static_cast<AckId>(raw)) {
+  case AckId::Ok:
+  case AckId::InvalidArg:
+  case Ack::Busy:
+  case Ack::Failed:
+    return true;
+  }
+  return false;
+}
 
 CodecError AckMessage::serialize(std::span<std::uint8_t> out) const {
   if (out.size() < serialized_size()) {
@@ -18,15 +32,14 @@ CodecError AckMessage::serialize(std::span<std::uint8_t> out) const {
 }
 
 CodecError AckMessage::deserialize(std::span<const std::uint8_t> in) {
-  if (in.size() < serialized_size()) {
+  if (in.size() != serialized_size()) {
     return CodecError::InvalidLength;
   }
 
-  ack_seq = static_cast<std::uint8_t>(in[0]);
+  ack_seq = in[0];
   const auto raw_id = static_cast<AckId>(in[1]);
-  if (raw_id != CmdId::SetGpio && raw_id != CmdId::GetGpioStatus &&
-      raw_id != CmdId::ResetGpio) {
 
+  if (!is_valid_ack_id(raw_id)) {
     return CodecError::InvalidArg;
   }
   ack_id = raw_id;

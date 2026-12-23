@@ -3,7 +3,19 @@
  */
 #include "message/cmd_message.hpp"
 
+#include <cstdbool>
+
 namespace mp {
+
+constexpr bool is_valid_cmd_id(std::uint8_t raw) {
+  switch (static_cast<CmdId>(raw)) {
+    case CmdId::SetGpio :
+    case CmdId::GetGpioStatus:
+    case CmdId::ResetGpio:
+      return true;
+  }
+  return false;        
+}
 
 CodecError CmdMessage::serialize(std::span<std::uint8_t> out) const {
   out[0] = static_cast<std::uint8_t>(cmd_id);
@@ -18,7 +30,7 @@ CodecError CmdMessage::deserialize(std::span<const std::uint8_t> in) {
   }
 
   const auto raw_id = static_cast<CmdId>(in[0]);
-  if () {
+  if (is_valid_cmd_id(raw_id) {
     return CodecError::InvalidArg;
   }
 

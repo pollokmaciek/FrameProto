@@ -3,7 +3,18 @@
  */
 #include "message/ctrl_message.hpp"
 
+#include <cstdbool>
+
 namespace mp {
+
+constexpr bool is_valid_ctrl_id(std::uint8_t raw) {
+  switch (static_cast<CtrlId>(raw)) {
+  case CtrlId::Ping:
+  case CtrlId::Pong:
+    return true;
+  }
+  return false;
+}
 
 CodecError CtrlMessage::serialize(std::span<std::uint8_t> out) const {
 

@@ -28,7 +28,7 @@ enum class AckId : std::uint8_t {
  * - '[0]' : 'ack_seq' (uint8_t)
  * - '[1]' : 'ack_id' (uint8_t)
  */
-class AckMessage : public Message {
+class AckMessage final : public Message {
 public:
   std::uint8_t ack_seq{};
   AckId ack_id{AckId::Ok};

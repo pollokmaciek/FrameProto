@@ -13,7 +13,7 @@
 
 namespace mp {
 
-class DataMessage : public Message {
+class DataMessage final : public Message {
 public:
   static constexpr std::size_t kMaxDataLen = 32;
   explicit DataMessage(std::uint8_t seq_num = 0) : Message(seq_num) {}

@@ -16,7 +16,7 @@ enum class CtrlId : std::uint8_t {
   Pong = 0x02,
 };
 
-class CtrlMessage : public Message {
+class CtrlMessage final : public Message {
 public:
   CtrlId ctrl_id{};
 

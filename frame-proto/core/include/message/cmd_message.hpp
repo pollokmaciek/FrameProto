@@ -17,7 +17,7 @@ enum class CmdId : std::uint8_t {
   ResetGpio = 0x03,
 };
 
-class CmdMessage : public Message {
+class CmdMessage final : public Message {
 public:
   CmdId cmd_id{};
   std::uint16_t arg{};

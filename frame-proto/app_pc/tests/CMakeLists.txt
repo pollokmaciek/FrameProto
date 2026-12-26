@@ -12,7 +12,7 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 add_executable(test_messages
-    test_messages.cpp
+    test_frame.cpp
 )
 
 target_link_libraries(test_messages

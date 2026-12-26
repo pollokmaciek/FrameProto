@@ -5,6 +5,8 @@ set(CORE_SOURCES
         src/cmd_message.cpp
         src/ctrl_message.cpp
         src/data_message.cpp
+        src/frame_codec.cpp
+        src/frame_parser.cpp
 )
 
 if(ESP_PLATFORM)

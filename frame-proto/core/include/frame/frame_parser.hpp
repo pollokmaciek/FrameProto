@@ -37,7 +37,7 @@ struct ParseStatusInfo {
 class FrameParser {
 public:
   void reset();
-  ParseStatusInfo feed(std::uint8_t byte, AnyMessage& out_msg) const;
+  ParseStatusInfo feed(std::uint8_t byte, AnyMessage& out_msg);
 private:
   enum class State : std::uint8_t {
     WaitSof0,

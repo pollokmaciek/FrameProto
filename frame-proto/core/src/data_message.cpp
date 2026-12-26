@@ -13,7 +13,7 @@ CodecError DataMessage::serialize(std::span<std::uint8_t> out) const {
   }
 
   if (m_len > 0) {
-    std::copy_N(m_data.data(), m_len, out.data());
+    std::copy_n(m_data.data(), m_len, out.data());
   }
 
   return CodecError::Ok;

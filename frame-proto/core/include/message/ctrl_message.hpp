@@ -12,8 +12,8 @@
 namespace mp {
 
 enum class CtrlId : std::uint8_t {
-  Ping = 0x01,
-  Pong = 0x02,
+  Ping = 0x00,
+  Pong = 0x01,
 };
 
 class CtrlMessage final : public Message {

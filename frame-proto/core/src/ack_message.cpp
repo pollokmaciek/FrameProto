@@ -4,8 +4,6 @@
  */
 #include "message/ack_message.hpp"
 
-#include <cstdbool>
-
 namespace mp {
 
 
@@ -13,8 +11,8 @@ constexpr bool is_valid_ack_id(std::uint8_t raw) {
   switch (static_cast<AckId>(raw)) {
   case AckId::Ok:
   case AckId::InvalidArg:
-  case Ack::Busy:
-  case Ack::Failed:
+  case AckId::Busy:
+  case AckId::Failed:
     return true;
   }
   return false;
@@ -37,12 +35,11 @@ CodecError AckMessage::deserialize(std::span<const std::uint8_t> in) {
   }
 
   ack_seq = in[0];
-  const auto raw_id = static_cast<AckId>(in[1]);
-
+  std::uint8_t raw_id = in[1];
   if (!is_valid_ack_id(raw_id)) {
     return CodecError::InvalidArg;
   }
-  ack_id = raw_id;
+  ack_id = static_cast<AckId>(raw_id);
 
   return CodecError::Ok;
 }

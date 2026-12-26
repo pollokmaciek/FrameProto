@@ -8,3 +8,9 @@ e.g. What's the difference?
 std::span
 
 std::array
+
+Testing
+AAA + GoogleTest
+Arrange
+Act
+Assert

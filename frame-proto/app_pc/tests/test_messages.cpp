@@ -16,23 +16,24 @@
 
 TEST(CmdMessageTest, SerializeExactBytesLittleEndian) {
   /* Arrange */
-  const mp::CmdMessage msg{1, mp::CmdId::SetGpio, 0x1234};
-  std::array<std::uint8_t, 3> buf{};
+  const mp::CmdMessage msg{1, mp::CmdId::SetLedDuty, 0xFF, 0x1234};
+  std::array<std::uint8_t, 4> buf{};
 
   /* Act */
   const mp::CodecError err = msg.serialize(buf);
 
   /* Assert */
   EXPECT_EQ(err, mp::CodecError::Ok);
-  EXPECT_EQ(msg.serialized_size(), 3U);
-  EXPECT_EQ(buf[0], static_cast<std::uint8_t>(mp::CmdId::SetGpio));
-  EXPECT_EQ(buf[1], 0x34);
-  EXPECT_EQ(buf[2], 0x12);
+  EXPECT_EQ(msg.serialized_size(), 4U);
+  EXPECT_EQ(buf[0], static_cast<std::uint8_t>(mp::CmdId::SetLedDuty));
+  EXPECT_EQ(buf[1], 0xFF);
+  EXPECT_EQ(buf[2], 0x34);
+  EXPECT_EQ(buf[3], 0x12);
 }
 
 TEST(CmdMessageTest, RoundTrip) {
   /* Arrange */
-  const mp::CmdMessage original{1, mp::CmdId::GetGpioStatus, 0x1234};
+  const mp::CmdMessage original = mp::CmdMessage::set_led_duty(7, 0x34, 0x1256);
   mp::CmdMessage decoded{0};
   std::array<std::uint8_t, 8> buf{};
 
@@ -44,7 +45,8 @@ TEST(CmdMessageTest, RoundTrip) {
   EXPECT_EQ(err, mp::CodecError::Ok);
   EXPECT_EQ(err2, mp::CodecError::Ok);
   EXPECT_EQ(decoded.cmd_id, original.cmd_id);
-  EXPECT_EQ(decoded.arg, original.arg);
+  EXPECT_EQ(decoded.channel_mask, original.channel_mask);
+  EXPECT_EQ(decoded.duty, original.duty);
 }
 
 TEST(CmdMessageTest, Validation) {
@@ -53,10 +55,10 @@ TEST(CmdMessageTest, Validation) {
    *    BufferTooSmall(serialize),
    *    InvalidLength, InvalidArg (deserialize)
    */
-  const mp::CmdMessage msg1{1, mp::CmdId::SetGpio, 0x1234};
+  const mp::CmdMessage msg1 = mp::CmdMessage::set_led_duty(4, 0xFF, 0x1234);
   std::array<std::uint8_t, 2> buf1{};
 
-  const std::array<std::uint8_t, 3> buf2 {0x11, 0x22, 0x33};
+  const std::array<std::uint8_t, 4> buf2 {0x11, 0x22, 0x33, 0x44};
   mp::CmdMessage msg2{2};
 
   const std::array<std::uint8_t, 2> buf3{0x01, 0x02};
@@ -243,13 +245,13 @@ TEST(MessagePolymorphismTest, SerializeThroughBaseReference) {
     EXPECT_EQ(msg.serialize(buf), mp::CodecError::Ok);
   };
 
-  const mp::CmdMessage cmd{1, mp::CmdId::SetGpio, 0x0001};
+  const mp::CmdMessage cmd{1, mp::CmdId::ResetLed, 0x01, 0x00};
   const mp::CtrlMessage ctrl{2, mp::CtrlId::Ping};
   const mp::AckMessage ack{3, 1, mp::AckId::Ok};
   const std::array<std::uint8_t, 3> sample{0xAA, 0xBB, 0xCC};
   const mp::DataMessage data{4, sample};
 
-  check_via_base(cmd, mp::MessageType::Command, 3);
+  check_via_base(cmd, mp::MessageType::Command, 4);
   check_via_base(ctrl, mp::MessageType::Control, 1);
   check_via_base(ack, mp::MessageType::Ack, 2);
   check_via_base(data, mp::MessageType::Data, 3);

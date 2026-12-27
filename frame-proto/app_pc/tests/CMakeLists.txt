@@ -11,15 +11,15 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(googletest)
 
-add_executable(test_messages
-    test_messages.cpp
+add_executable(test_frame
+    test_frame.cpp
 )
 
-target_link_libraries(test_messages
+target_link_libraries(test_frame
     PRIVATE
         mp::core 
         GTest::gtest_main
 )
 
 include(GoogleTest)
-gtest_discover_tests(test_messages)
+gtest_discover_tests(test_frame)

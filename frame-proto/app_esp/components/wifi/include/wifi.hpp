@@ -13,8 +13,8 @@ namespace mp {
 
 constexpr std::uint8_t kWifiMaxRetry = 5;
 constexpr bool kWifiAutoReconnect = true;
-constexpr std::size_t kWifiPasswordMaxLen = 64;
-constexpr std::size_t kWifiSsidMaxLen = 32;
+constexpr std::size_t kWifiMaxPasswordLen = 64;
+constexpr std::size_t kWifiMaxSsidLen = 32;
 constexpr std::size_t kWifiIpStrLen = 16;
 
 
@@ -42,13 +42,13 @@ enum class WifiEvent : std::uint8_t {
 struct WifiEventData {
   std::uint32_t ip_addr{0};
   int reason{0};
-}
+};
 
 using WifiEventCb = void (*)(void* ctx, WifiEvent evt, const WifiEventData& data);
 
 struct WifiConfig {
-  std::array<char, kWifiSsidMaxLen> ssid;
-  std::array<char, kWifiPasswordMaxLen> password;
+  std::array<char, kWifiMaxSsidLen + 1> ssid;
+  std::array<char, kWifiMaxPasswordLen + 1> password;
   WifiEventCb on_event{nullptr};
   void *user_ctx;
 };
@@ -68,6 +68,7 @@ struct WifiDiag {
   std::uint8_t connect_cnt {0};
   std::uint8_t reconnect_cnt {0};
   std::uint8_t disconnect_cnt{0};
+  std::uint8_t got_ip_cnt {0};
 };
 
 class Wifi {
@@ -90,22 +91,22 @@ public:
   void reset_diag() { m_diag = {}; }
 
 private:
-  bool is_initialized() const { return (m_mask & kWifiInitializedBit); }
-  bool is_started() const { return (m_mask & kWifiStartedBit); }
+  static bool is_initialized() const { return (m_mask & kWifiInitializedBit); }
+  static bool is_started() const { return (m_mask & kWifiStartedBit); }
 
-  void post_event(WifiEvent evt, const WifiEventData &data = {}) const;
-  void handle_event(esp_event_base_t event_base, std::int32_t event_id,
+  static void emit_event(WifiEvent evt, const WifiEventData &data = {}) const;
+  static void handle_event(esp_event_base_t event_base, std::int32_t event_id,
                     void *event_data);
-  void event_handler_trampoline(void *arg, esp_event_base_t event_base,
+  static void event_handler_trampoline(void *arg, esp_event_base_t event_base,
                                 std::int32_t event_id, void *event_data);
 
-
-  int cleanup_initialized(bool after_init);
+  static int cleanup_initialized(bool after_init);
   
   WifiState m_state{WifiState::Init};
   WifiConfig m_cfg{};
   WifiDiag m_diag{};
   std::uint8_t m_mask{0};
+  std::uint8_t m_retry{0};
   std::array<char, kWifiIpStrLen> m_ip_str{};
 
   esp_netif_t *m_netif{nullptr};

@@ -39,7 +39,12 @@ enum class WifiEvent : std::uint8_t {
   Fail,
 };
 
-using WifiEventCb = void (*)(void* ctx, WifiEvent evt);
+struct WifiEventData {
+  std::uint32_t ip_addr{0};
+  int reason{0};
+}
+
+using WifiEventCb = void (*)(void* ctx, WifiEvent evt, const WifiEventData& data);
 
 struct WifiConfig {
   std::array<char, kWifiSsidMaxLen> ssid;
@@ -70,6 +75,11 @@ public:
   Wifi() = default;
   ~Wifi();
 
+  Wifi(const Wifi&) = delete;
+  Wifi& operator=(const Wifi&) = delete;
+  Wifi(Wifi&&) = delete;
+  Wifi& operator=(Wifi&&) = delete;
+
   WifiError init(const WifiConfig &cfg);
   WifiError deinit();
   WifiError start();
@@ -82,6 +92,15 @@ public:
 private:
   bool is_initialized() const { return (m_mask & kWifiInitializedBit); }
   bool is_started() const { return (m_mask & kWifiStartedBit); }
+
+  void post_event(WifiEvent evt, const WifiEventData &data = {}) const;
+  void handle_event(esp_event_base_t event_base, std::int32_t event_id,
+                    void *event_data);
+  void event_handler_trampoline(void *arg, esp_event_base_t event_base,
+                                std::int32_t event_id, void *event_data);
+
+
+  int cleanup_initialized(bool after_init);
   
   WifiState m_state{WifiState::Init};
   WifiConfig m_cfg{};

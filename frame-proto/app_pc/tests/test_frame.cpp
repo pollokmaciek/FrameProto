@@ -21,7 +21,7 @@
 TEST(FrameTest, RoundTrip) {
   /* Arrange */
 
-  const mp::CmdMessage tx_msg{1, mp::CmdId::ResetGpio, 0x1234};
+  const mp::CmdMessage tx_msg{1, mp::CmdId::SetLedDuty, 0x12, 0x3456};
   std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> tx_buf{};
   mp::FrameParser parser;
   mp::AnyMessage rx_msg;
@@ -48,7 +48,8 @@ TEST(FrameTest, RoundTrip) {
   ASSERT_NE(decoded, nullptr);
   EXPECT_EQ(decoded->seq, tx_msg.seq);
   EXPECT_EQ(decoded->cmd_id, tx_msg.cmd_id);
-  EXPECT_EQ(decoded->arg, tx_msg.arg);
+  EXPECT_EQ(decoded->channel_mask, tx_msg.channel_mask);
+  EXPECT_EQ(decoded->duty, tx_msg.duty);
 }
 
 TEST(FrameTest, Crc16ReferenceVector) {
@@ -94,7 +95,7 @@ TEST(FrameTest, IgnoresNoiseAndDoubleSof) {
 
 TEST(FrameTest, RejectsCorruptedFrameAndPreservesOutMsg) {
   /* Arrange */
-  const mp::CmdMessage tx_msg{2, mp::CmdId::SetGpio, 0x1234};
+  const mp::CmdMessage tx_msg{2, mp::CmdId::ResetLed, 0x12};
   std::array<std::uint8_t, mp::FrameCodec::kMaxFrameSize> tx_buf{};
 
   mp::FrameParser parser;

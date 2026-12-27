@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
 
 namespace mp {
 
@@ -138,9 +139,11 @@ WifiError Wifi::init(const WifiConfig& cfg) {
     return WifiError::Failed;
   }
 
-  const std::size_t ssid_len = std::strnlen(cfg.ssid.data(), cfg.ssid.size());
-  const std::size_t pass_len = std::strnlen(cfg.password.data(), cfg.password.size());
-  if (ssid_len == 0 || ssid_len > kWifiSsidMaxLen || pass_len > kWifiPasswordMaxLen) {
+ const std::size_t ssid_len = static_cast<std::size_t>(
+    std::ranges::find(cfg.ssid, '\0') - cfg.ssid.begin());
+const std::size_t pass_len = static_cast<std::size_t>(
+    std::ranges::find(cfg.password, '\0') - cfg.password.begin());
+  if (ssid_len == 0 || ssid_len > kWifiMaxSsidLen || pass_len > kWifiMaxPasswordLen) {
     return WifiError::InvalidArg;
   }
 

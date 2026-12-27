@@ -47,10 +47,10 @@ struct WifiEventData {
 using WifiEventCb = void (*)(void* ctx, WifiEvent evt, const WifiEventData& data);
 
 struct WifiConfig {
-  std::array<char, kWifiMaxSsidLen + 1> ssid;
-  std::array<char, kWifiMaxPasswordLen + 1> password;
+  std::array<char, kWifiMaxSsidLen + 1> ssid{};
+  std::array<char, kWifiMaxPasswordLen + 1> password{};
   WifiEventCb on_event{nullptr};
-  void *user_ctx;
+  void *user_ctx{nullptr};
 };
 
 enum class WifiState : std::uint8_t {
@@ -91,16 +91,16 @@ public:
   void reset_diag() { m_diag = {}; }
 
 private:
-  static bool is_initialized() const { return (m_mask & kWifiInitializedBit); }
-  static bool is_started() const { return (m_mask & kWifiStartedBit); }
+  bool is_initialized() const { return (m_mask & kWifiInitializedBit); }
+  bool is_started() const { return (m_mask & kWifiStartedBit); }
 
-  static void emit_event(WifiEvent evt, const WifiEventData &data = {}) const;
-  static void handle_event(esp_event_base_t event_base, std::int32_t event_id,
+  void emit_event(WifiEvent evt, const WifiEventData &data = {}) const;
+  void handle_event(esp_event_base_t event_base, std::int32_t event_id,
                     void *event_data);
   static void event_handler_trampoline(void *arg, esp_event_base_t event_base,
                                 std::int32_t event_id, void *event_data);
 
-  static int cleanup_initialized(bool after_init);
+  void cleanup_initialized(bool after_init);
   
   WifiState m_state{WifiState::Init};
   WifiConfig m_cfg{};

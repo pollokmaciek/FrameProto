@@ -10,7 +10,7 @@
 namespace mp {
 
 enum class ITransError : std::uint8_t {
-    Ok = 0,
+  Ok = 0,
 };
 
 class ITransport {

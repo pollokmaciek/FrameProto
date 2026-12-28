@@ -11,7 +11,7 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
-#define APP_LOG_TAG "APP"
+#define APP_LOG_TAG "app"
 #define APP_DEBUG 1
 #if APP_DEBUG
 #define APP_LOGI(...) ESP_LOGI(APP_LOG_TAG, __VA_ARGS__)

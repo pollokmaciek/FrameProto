@@ -3,6 +3,10 @@
  */
 #include "app.hpp"
 
+#include <span>
+#include <type_traits>
+#include <variant>
+
 namespace mp {
 
 AppError App::init(const AppConfig &cfg) {
@@ -28,7 +32,7 @@ AppError App::init(const AppConfig &cfg) {
 }
 
 AppError App::start() {
-  if (m_queue == nullptr || m_tcp == nullptr) {
+  if (m_queue == nullptr || m_tcp == nullptr || m_wifi == nullptr) {
     return AppError::InvalidState;
   }
   if (task_h != nullptr) {
@@ -39,6 +43,11 @@ AppError App::start() {
       &App::app_task, "app_task", m_task_stack.size(), this, kAppTaskPrio,
       m_task_stack.data(), &m_task_tcb, kAppTaskCore);
   if (task_h == nullptr) {
+    return AppError::Fail;
+  }
+
+  if (m_wifi->start() != WifiError::Ok) {
+    APP_LOGE("wifi start failed");
     return AppError::Fail;
   }
 
@@ -125,6 +134,80 @@ void App::app_task(void *arg) {
       }
       continue;
     }
+
+    self->drain_rx(*self->m_tcp);
+  }
+}
+
+void App::drain_rx(ITransport &transport) {
+  for (std::size_t it = 0; it < kAppMaxRecvPerTick; it++) {
+    const TransportResult rx = transport.recv(m_rx_buf);
+    if (rx.error == TransportError::WouldBlock) {
+      break;
+    }
+    if (rx.error != TransportError::Ok) {
+      m_parser.reset();
+      if (rx.error == TransportError::IoError) {
+        APP_LOGE("transport recv io error");
+      }
+      break;
+    }
+
+    for (const std::uint8_t byte : std::span{m_rx_buf}.first(rx.bytes)) {
+      const ParseStatusInfo step = m_parser.feed(byte, m_rx_msg);
+      if (step.status == ParseStatus::FrameReady) {
+        m_diag.rx_frames++;
+        handle_message(m_rx_msg, transport);
+      } else if (step.status == ParseStatus::Error) {
+        m_diag.frame_errors++;
+        APP_LOGW("frame parse error=%u", static_cast<unsigned>(step.error));
+      }
+    }
+  }
+}
+
+void App::handle_message(const AnyMessage &msg, ITransport &transport) {
+  std::visit(
+      [this, &transport](const auto &m) {
+        using T = std::decay_t<decltype(m)>;
+
+        if constexpr (std::is_same_v<T, CtrlMessage>) {
+          if (m.ctrl_id == CtrlId::Ping) {
+            APP_LOGI("rx Ping (seq=%u) -> tx Pong", m.seq);
+            const CtrlMessage pong{m_tx_seq++, CtrlId::Pong};
+            send_message(pong, transport);
+          }
+        } else if constexpr (std::is_same_v<T, CmdMessage>) {
+          APP_LOGI("rx Cmd id=%u mask=0x%02X duty=%u (seq=%u)",
+                   static_cast<unsigned>(m.cmd_id), m.channel_mask, m.duty,
+                   m.seq);
+        } else if constexpr (std::is_same_v<T, AckMessage>) {
+          APP_LOGI("rx Ack ack_seq=%u id=%u (seq=%u)", m.ack_seq,
+                   static_cast<unsigned>(m.ack_id), m.seq);
+        } else if constexpr (std::is_same_v<T, DataMessage>) {
+          APP_LOGI("rx Data len=%u (seq=%u)",
+                   static_cast<unsigned>(m.payload().size()), m.seq);
+        }
+      },
+      msg);
+}
+
+void App::send_message(const Message &msg, ITransport &transport) {
+  const EncodeResult enc = FrameCodec::encode(msg, m_tx_buf);
+  if (enc.error != CodecError::Ok) {
+    APP_LOGE("frame encode failed err=%u", static_cast<unsigned>(enc.error));
+    return;
+  }
+
+  const std::span<const std::uint8_t> frame =
+      std::span{m_tx_buf}.first(enc.bytes_written);
+  const TransportResult tx = transport.send(frame);
+  if (tx.error == TransportError::Ok) {
+    m_diag.tx_frames++;
+  } else {
+    APP_LOGW("send failed err=%u bytes=%u/%u", static_cast<unsigned>(tx.error),
+             static_cast<unsigned>(tx.bytes),
+             static_cast<unsigned>(frame.size()));
   }
 }
 

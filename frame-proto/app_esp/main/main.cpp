@@ -1,3 +1,4 @@
+#include "app.hpp"
 #include "credentials.hpp"
 #include "tcp_server.hpp"
 #include "wifi.hpp"
@@ -7,6 +8,7 @@
 
 static mp::Wifi s_wifi;
 static mp::TcpServer s_tcp;
+static mp::App s_app;
 
 static int init_nvs() {
   esp_err_t ret = nvs_flash_init();
@@ -25,8 +27,8 @@ static int init_wifi() {
   mp::WifiConfig cfg{};
   std::snprintf(cfg.ssid.data(), cfg.ssid.size(), "%s", kWifiSsid);
   std::snprintf(cfg.password.data(), cfg.password.size(), "%s", kWifiPassword);
-  cfg.on_event = nullptr;
-  cfg.user_ctx = nullptr;
+  cfg.on_event = &mp::App::on_wifi_event;
+  cfg.user_ctx = &s_app;
   if (s_wifi.init(cfg) == mp::WifiError::Ok) {
     return 0;
   }
@@ -41,11 +43,22 @@ static int init_tcp_server() {
   return -1;
 }
 
+static int init_app() {
+  mp::AppConfig cfg = {
+      .wifi = s_wifi,
+      .tcp = s_tcp,
+  };
+  if (s_app.init(cfg) == mp::AppError::Ok) {
+    return 0;
+  }
+  return -1;
+}
+
 extern "C" void app_main(void) {
-  if (init_nvs() || init_wifi() || init_tcp_server()) {
+  if (init_nvs() || init_wifi() || init_tcp_server() || init_app()) {
     return;
   }
-  if (s_wifi.start() != mp::WifiError::Ok) {
+  if (s_app.start() != mp::AppError::Ok) {
     return;
   }
 }

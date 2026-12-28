@@ -7,7 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <lwip/sockets.h>
-#include <uinstd.h>
+#include <unistd.h>
 
 namespace mp {
 namespace {
@@ -50,6 +50,7 @@ TcpServerError TcpServer::deinit() {
   m_client = {};
   m_listen_fd = -1;
   m_state = TcpServerState::Init;
+  return TcpServerError::Ok;
 }
 
 TcpServerError TcpServer::start() {
@@ -63,7 +64,7 @@ TcpServerError TcpServer::start() {
   const int listen_fd = ::socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
   if (listen_fd < 0) {
     TCP_SERVER_LOGE("socket failed errno=%d", errno);
-    m_state = TcpServerError::Error;
+    m_state = TcpServerState::Error;
     return TcpServerError::Fail;
   }
 
@@ -198,7 +199,7 @@ TransportResult TcpServer::send(std::span<const std::uint8_t> bytes) {
     }
 
     const int err = errno;
-    if (n < 0 &&err = EINTR) {
+    if (n < 0 && err == EINTR) {
       continue;
     }
     if (n < 0 && (err == EAGAIN || err == EWOULDBLOCK)) {

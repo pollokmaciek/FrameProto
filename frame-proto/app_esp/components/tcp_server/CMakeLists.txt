@@ -1,7 +1,12 @@
 idf_component_register(
     SRCS "src/tcp_server.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES freertos
+    REQUIRES 
+        freertos
+        core
+        log 
+    PRIV_REQUIRES
+        lwip
 )
 
 if(TARGET ${COMPONENT_LIB})

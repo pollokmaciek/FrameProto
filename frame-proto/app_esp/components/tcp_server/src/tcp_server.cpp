@@ -168,72 +168,96 @@ TcpServerError TcpServer::accept_client() {
     TCP_SERVER_LOGI("client connected (fd=%d)", client_fd);
   }
 
-  return TcpServer::disconnect_client() {
-    if (m_client.fd >= 0) {
-      TCP_SERVER_LOGI("client fd=%d disconnected", m_client.fd);
-      ::close(m_client.fd);
-      m_client = {};
-    }
+  return TcpServerError::Ok;
+}
+
+void TcpServer::disconnect_client() {
+  if (m_client.fd >= 0) {
+    TCP_SERVER_LOGI("client fd=%d disconnected", m_client.fd);
+    ::close(m_client.fd);
+    m_client = {};
   }
 }
 
-void TcpServer::tcp_server_task(void *arg) {
+TransportResult TcpServer::send(std::span<const std::uint8_t> bytes) {
+  if (!is_connected()) {
+    return {TransportError::Disconnected, 0};
+  }
+  if (bytes.empty()) {
+    return {TransportError::Ok, 0};
+  }
+  std::size_t total_sent = 0;
+  while (total_sent < bytes.size()) {
+    const auto remaining = bytes.subspan(total_sent);
+    const ssize_t n =
+        ::send(m_client.fd, remaining.data(), remaining.size(), 0);
+    if (n > 0) {
+      total_sent += static_cast<std::size_t>(n);
+      m_diag.tx_bytes += static_cast<std::uint32_t>(n);
+      continue;
+    }
 
-  auto *self = static_cast<TcpServer *>(arg);
-  if (!self) {
-    m_state = TcpServerState::Error;
-    vTaskDelete(NULL);
-    return;
+    const int err = errno;
+    if (n < 0 &&err = EINTR) {
+      continue;
+    }
+    if (n < 0 && (err == EAGAIN || err == EWOULDBLOCK)) {
+      return {TransportError::WouldBlock, total_sent};
+    }
+    if (n < 0 && is_disconnect_errno(err)) {
+      TCP_SERVER_LOGW("send disconnected errno=%d", err);
+      disconnect_client();
+      return {TransportError::Disconnected, total_sent};
+    }
+
+    TCP_SERVER_LOGE("send failed errno=%d", err);
+    return {TransportError::IoError, total_sent};
   }
 
-  m_state = TcpServerState::Startup;
+  return {TransportError::Ok, total_sent};
+}
 
-  m_listen_fd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
-  if (m_listen_fd < 0) {
-    TCP_SERVER_LOGE("socket failed errno=%d", errno);
-    m_state = TcpServerState::Error;
-    vTaskDelete(NULL);
-    return;
+TransportResult TcpServer::recv(std::span<std::uint8_t> bytes) {
+  if (!is_connected()) {
+    return {TransportError::Disconnected, 0};
+  }
+  if (bytes.empty()) {
+    return {TransportError::Ok, 0};
   }
 
-  {
-    int reuseaddr = 1;
-    setsockopt(m_listen_fd, SOL_SOCKET, SO_REUSEADDR, &reuseaddr,
-               sizeof(reuseaddr));
+  const ssize_t n = ::recv(m_client.fd, bytes.data(), bytes.size(), 0);
+  if (n > 0) {
+    m_client.last_activity = xTaskGetTickCount();
+    m_diag.rx_bytes += static_cast<std::uint32_t>(n);
+    return {TransportError::Ok, static_cast<std::size_t>(n)};
+  }
+  if (n == 0) {
+    disconnect_client();
+    return {TransportError::Disconnected, 0};
   }
 
-  struct sockkaddr_in addr = {
-      .sin_family = AF_INET,
-      .sin_addr.s_addr = htonl(INADDR_ANY),
-      .sin_port = htons(kTcpServerPort),
-  };
-
-  if (bind(m_listen_fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-    TCP_SERVER_LOGE("bind on port %u failed errno=%d", kTcpServerPort, errno);
-    m_listen_fd = -1;
-    m_state = TcpServerState::Error;
-    vTaskDelete(NULL);
-    return;
+  const int err = errno;
+  if (err == EAGAIN || err == EWOULDBLOCK || err == EINTR) {
+    if (m_cfg.idle_timeout_ms > 0) {
+      const TickType_t elapsed = xTaskGetTickCount() - m_client.last_activity;
+      if (elapsed >= pdMS_TO_TICKS(m_cfg.idle_timeout_ms)) {
+        TCP_SERVER_LOGW("client fd=%d idle timeout (%lu ms)", m_client.fd,
+                        static_cast<unsigned long>(m_cfg.idle_timeout_ms));
+        disconnect_client();
+        return {TransportError::Disconnected, 0};
+      }
+    }
+    return {TransportError::WouldBlock, 0};
   }
 
-  if (listen(m_listen_fd, kTcpServerListenBacklog) != 0) {
-    TCP_SERVER_LOGE("listen on port %u failed errno=%d", kTcpServerPort, errno);
-    m_listen_fd = -1;
-    m_state = TcpServerState::Error;
-    vTaskDelete(NULL);
-    return;
+  if (is_disconnect_errno(err)) {
+    TCP_SERVER_LOGW("recv disconnected errno=%d", err);
+    disconnect_client();
+    return {TransportError::Disconnected, 0};
   }
 
-  {
-    int flags = fcntl(m_listen_fd, F_GETFL, 0);
-    fcntl(m_listen_fd, F_SETFL, flags | O_NONBLOCK);
-  }
-
-  TCP_SERVER_LOGI("listening on port %u" kTcpServerPort);
-  m_state = TcpServerState::Running;
-
-  while (m_state == TcpServerState::Running) {
-  }
+  TCP_SERVER_LOGE("recv failed errno=%d", err);
+  return {TransportError::IoError, 0};
 }
 
 } /* namespace mp */

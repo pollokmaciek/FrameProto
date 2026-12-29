@@ -4,8 +4,7 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
-#include <cstdarg>
+#include <string_view>
 
 namespace mp {
 
@@ -16,23 +15,34 @@ enum class LogLevel : std::uint8_t {
   Error,
 };
 
+constexpr std::string_view to_string(LogLevel level) {
+  switch (level) {
+  case LogLevel::Debug:
+    return "DBG";
+  case LogLevel::Info:
+    return "INF";
+  case LogLevel::Warn:
+    return "WRN";
+  case LogLevel::Error:
+    return "ERR";
+  default:
+    return "UNK";
+  }
+}
+
 class ILogger {
 public:
   vitrual ~ILogger() = default;
 
-  virtual void write(LogLevel level, const char *tag, const char *msg) = 0;
+  virtual void log(LogLevel level, std::string_view tag,
+                   std::string_view message) = 0;
 
-  void logf(LogLevel level, const char *tag, const char *fmt, ...) {
-    char buf[128];
-    va_list args;
-    va_start(args, fmt);
-    const int written = std::vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-
-    if (written >= 0) {
-      write(level, tag, buf);
-    }
-  }
+protected:
+  ILogger() = default;
+  ILogger(const ILogger &) = default;
+  ILogger &operator=(const ILogger &) = default;
+  ILogger(ILogger &&) = default;
+  ILogger &operator=(ILogger &&) = default;
 };
 
 } /* namespace mp */
